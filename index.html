@@ -140,6 +140,11 @@ canvas{
  #status{bottom:6px}
  #action{bottom:34px}
 }
+#discs{position:fixed;top:12px;left:0;right:0;display:none;justify-content:center;gap:8px;z-index:6;padding:0 8px}
+#discs button{display:flex;align-items:center;gap:6px;max-width:32%;padding:6px 10px;border:2px solid #ffffff80;border-radius:30px;background:#2a1b3dcc;color:#fff;font-size:12px}
+#discs button.on{border-color:#ff8fc9;box-shadow:0 0 14px #ff8fc9}
+#discs i{flex:none;width:24px;height:24px;border-radius:50%}
+#discs span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 </style>
 
 <script type="importmap">
@@ -180,6 +185,7 @@ canvas{
  <button id="start">Start our adventure ♡</button>
 </div>
 <button id="action"></button>
+<div id="discs"><button id="disc0"></button><button id="disc1"></button><button id="disc2"></button></div>
 <div id="wishText"></div>
 <button id="surprise">Our New Year surprise ♡</button>
 <div id="finale">
@@ -199,7 +205,13 @@ const CONFIG={
  herName:"IDLII",
  newYearMessage:"Here's to more little adventures together.",
  // put these photo files in the same folder as index.html
- photos:["photo1.jpg","photo2.jpg","photo3.jpg"]
+ photos:["photo1.jpg","photo2.jpg","photo3.jpg"],
+ // the three records: file name and the title shown on screen
+ songs:[
+  {file:"song1.mp3",name:"Song 1"},
+  {file:"song2.mp3",name:"Song 2"},
+  {file:"song3.mp3",name:"Song 3"}
+ ]
 };
 
 // =============================
@@ -597,6 +609,8 @@ for(let i=0;i<140;i++){
  const z=8-Math.random()*60;
 
  if(Math.abs(x)<2.5)continue;
+ if(x<0&&z<-40.5&&z>-44.5)continue;
+ if(x>9.5&&z<-29&&z>-39.5)continue;
  if(x>0&&z<-22&&z>-26)continue;
  if(x<-8.5 && z<-38.5 && z>-47.5)continue;
  if(insideGallery(x,z))continue;
@@ -957,7 +971,8 @@ box(gallery,5.5,.08,-24,10,.2,8,mat(0xf7c9dd));
 box(gallery,5.5,2.6,-28,10,5,.3,blush);
 
 // Side walls
-box(gallery,.55,2.5,-24,.25,5,8,blush);
+for(const z of [-26.85,-21.15])box(gallery,.55,2.5,z,.25,5,2.3,blush);
+box(gallery,.55,4.2,-24,.25,1.6,3.4,blush);
 box(gallery,10.45,2.5,-24,.25,5,8,blush);
 
 // Roof
@@ -1171,8 +1186,8 @@ sphere(gallery,5.5,.23,-24,1.8,.03,1.2,pink);
 
 // side walls: skirting, small heart frames and curtains
 for(const [x,d] of [[.72,1],[10.28,-1]]){
- box(gallery,x,.45,-24,.08,.55,7.8,trim);
- for(const z of [-26,-24,-22]){
+ if(d<0)box(gallery,x,.45,-24,.08,.55,7.8,trim);
+ for(const z of d<0?[-26,-22]:[-26.3,-21.7]){
   box(gallery,x,3,z,.08,1.2,1,woodTrim);
   box(gallery,x+d*.05,3,z,.04,1,.8,trim);
   sphere(gallery,x+d*.09,3,z,.04,.22,.22,pink);
@@ -1183,15 +1198,11 @@ for(const [x,d] of [[.72,1],[10.28,-1]]){
 }
 // a little sofa with cushions
 const sofa=mat(0x9b7bc4);
-box(gallery,1.35,.55,-24,1,.5,2.8,sofa);
-box(gallery,.95,1.15,-24,.3,1,2.8,sofa);
-for(const z of [-25.5,-22.5])box(gallery,1.35,.8,z,1.05,.7,.25,sofa);
-sphere(gallery,1.35,1.05,-24.7,.2,.3,.38,pink);
-sphere(gallery,1.35,1.05,-23.3,.2,.3,.38,white);
-// side table with a warm lamp
-box(gallery,9.6,.55,-24,.8,.7,.9,woodTrim);
-box(gallery,9.6,1.15,-24,.08,.5,.08,trim);
-sphere(gallery,9.6,1.55,-24,.38,.3,.38,glass);
+box(gallery,9.65,.55,-24,1,.5,2.8,sofa);
+box(gallery,10.05,1.15,-24,.3,1,2.8,sofa);
+for(const z of [-25.5,-22.5])box(gallery,9.65,.8,z,1.05,.7,.25,sofa);
+sphere(gallery,9.65,1.05,-24.7,.2,.3,.38,pink);
+sphere(gallery,9.65,1.05,-23.3,.2,.3,.38,white);
 // hanging ceiling light
 box(gallery,5.5,4.9,-24,.04,.8,.04,trim);
 sphere(gallery,5.5,4.45,-24,.35,.3,.35,glass);
@@ -1258,6 +1269,9 @@ renderer.domElement.addEventListener('pointerup',e=>{
   pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
 
   raycaster.setFromCamera(pointer,camera);
+
+  const record=raycaster.intersectObjects(discMeshes);
+  if(record.length)selectDisc(discMeshes.indexOf(record[0].object));
 
   const hits=raycaster.intersectObjects(memoryTargets);
 
@@ -1536,6 +1550,7 @@ function smooth(v){
 document.getElementById('welcomeName').textContent='Hi, '+CONFIG.herName;
 document.getElementById('start').addEventListener('click',()=>{
  document.getElementById('welcome').style.display='none';
+ unlockAudio();
  // the title and help show for a moment, then get out of the way
  setTimeout(()=>{document.getElementById('title').style.opacity=0;},3500);
  setTimeout(()=>{document.getElementById('hint').style.opacity=0;},9000);
@@ -1560,7 +1575,7 @@ for(const x of [-1.35,1.35]){
 const tiles=[];
 for(let i=0;i<5;i++){
  for(let j=0;j<5;j++){
-  const tile=box(scene,-14.4+i*1.2,.04,-45.4+j*1.2,1.12,.08,1.12,
+  const tile=box(scene,11.6+i*1.2,.09,-36.4+j*1.2,1.12,.08,1.12,
    new THREE.MeshBasicMaterial({color:0xff9ccf}));
   tiles.push(tile);
  }
@@ -1570,7 +1585,7 @@ const tileColors=[0xff9ccf,0xffe08a,0x9fe8c0,0x9fd0ff,0xcbb0ff];
 // =============================
 // FERRIS WHEEL
 // =============================
-const wheelX=13,wheelY=7.4,wheelZ=-68,wheelR=7;
+const wheelX=13,wheelY=10.4,wheelZ=-68,wheelR=7;
 const wheel=new THREE.Group();
 wheel.position.set(wheelX,wheelY,wheelZ-1.4);
 scene.add(wheel);
@@ -1581,8 +1596,8 @@ for(let i=0;i<4;i++){
  spoke.rotation.z=i*Math.PI/4;
 }
 for(const x of [-3,3]){
- const leg=box(scene,wheelX+x/2,wheelY/2,wheelZ-1.8,.25,8,.25,white);
- leg.rotation.z=x>0?.39:-.39;
+ const leg=box(scene,wheelX+x*.75,wheelY/2,wheelZ-1.8,.4,11.4,.4,white);
+ leg.rotation.z=x>0?.41:-.41;
 }
 const cabins=[];
 for(let i=0;i<8;i++){
@@ -1594,6 +1609,21 @@ for(let i=0;i<8;i++){
  for(const x of [-1.35,1.35]){
   box(cabin,x,1.5,-.75,.1,3,.1,white);
  }
+ // closed sides and a front safety door
+ box(cabin,0,.55,.75,2.8,.9,.1,colour);
+ box(cabin,0,1.05,.77,2.9,.1,.14,white);
+ box(cabin,0,.55,.82,.05,.85,.03,white);
+ sphere(cabin,.18,.7,.83,.07,.07,.05,mat(0xffd36b));
+ for(const x of [-1.35,1.35]){
+  box(cabin,x,.55,0,.1,.9,1.5,colour);
+  box(cabin,x,1.05,0,.14,.1,1.6,white);
+  box(cabin,x,1.9,0,.06,.06,1.5,white);
+  box(cabin,x,1.5,.75,.1,3,.1,white);
+ }
+ box(cabin,0,2.75,.75,2.8,.12,.1,white);
+ // rounded roof and the arm that holds the cabin to the wheel
+ sphere(cabin,0,3.05,0,1.55,.42,.95,colour);
+ box(cabin,0,3.45,-.7,.16,.16,1.5,white);
  scene.add(cabin);
  cabins.push(cabin);
 }
@@ -1602,7 +1632,8 @@ function updateWheel(){
  wheel.rotation.z=wheelAngle;
  cabins.forEach((c,i)=>{
   const a=wheelAngle+i*Math.PI/4-Math.PI/2;
-  c.position.set(wheelX+Math.cos(a)*wheelR,wheelY+Math.sin(a)*wheelR,wheelZ);
+  // each cabin hangs from its roof, so it always stays upright
+  c.position.set(wheelX+Math.cos(a)*wheelR,wheelY+Math.sin(a)*wheelR-3.1,wheelZ);
  });
 }
 
@@ -1613,7 +1644,7 @@ let activity=null;
 const actionButton=document.getElementById('action');
 const spots={
  sit:{x:-6,z:-111,r:3.5,label:'Sit together ♡'},
- dance:{x:-12,z:-43,r:3.5,label:'Dance with me ♡'},
+ dance:{x:14,z:-34,r:3.6,label:'Dance with me ♡'},
  ride:{x:13,z:-67,r:4,label:'Ride the Ferris wheel ♡'}
 };
 
@@ -1685,8 +1716,8 @@ function updateActivity(dt,elapsed){
  if(activity==='dance'){
   const a=elapsed*1.4;
   const hop=Math.abs(Math.sin(elapsed*6))*.18;
-  girl.position.set(-12+Math.cos(a)*.75,.08+hop,-43+Math.sin(a)*.75);
-  boy.position.set(-12-Math.cos(a)*.75,.08+hop,-43-Math.sin(a)*.75);
+  girl.position.set(14+Math.cos(a)*.75,.13+hop,-34+Math.sin(a)*.75);
+  boy.position.set(14-Math.cos(a)*.75,.13+hop,-34-Math.sin(a)*.75);
   girl.rotation.y=Math.atan2(boy.position.x-girl.position.x,boy.position.z-girl.position.z);
   boy.rotation.y=girl.rotation.y+Math.PI;
   poses.forEach(p=>p.arms.forEach((arm,i)=>{
@@ -1742,6 +1773,8 @@ for(let i=0;i<900;i++){
  let x=(2.8+Math.random()*24)*(i%2?1:-1);
  let z=12-Math.random()*50;
  if(insideGallery(x,z)||(x<-8.5&&z<-38.5)||(x>0&&z<-22&&z>-26))x=-3-Math.random()*4;
+ if(x<0&&z<-40.5&&z>-44.5)z+=6;
+ if(x>9.5&&z<-28&&z>-39.5)x=-x;
  dummy.position.set(x,.14,z);
  dummy.rotation.y=Math.random()*3;
  dummy.scale.setScalar(.6+Math.random()*.8);
@@ -1758,7 +1791,7 @@ const leafMats=[0x3f7a45,0x5a9a52,0x78ad55].map(mat);
 for(let i=0;i<60;i++){
  let x=(19+Math.random()*24)*(i%2?1:-1);
  const z=14-Math.random()*66;
- if(x>0&&z>-33&&z<-15)x+=5;
+ if(x>0&&z>-42&&z<-15)x+=5;
  const k=.8+Math.random()*.8;
  const trunk=new THREE.Mesh(trunkGeo,trunkMat);
  trunk.position.set(x,1.3*k,z);
@@ -1783,7 +1816,7 @@ for(const x of [-58,58]){
 for(let i=0;i<30;i++){
  const x=(7.5+Math.random()*1.5)*(i%2?1:-1);
  const z=8-i*2;
- if(!insideGallery(x,z)&&!(x>0&&z<-20&&z>-28))sphere(scene,x,.35,z,.7,.5,.7,leafMats[i%3]);
+ if(!insideGallery(x,z)&&!(x>0&&z<-20&&z>-28)&&!(x<0&&z<-40&&z>-45))sphere(scene,x,.35,z,.7,.5,.7,leafMats[i%3]);
  sphere(scene,x*1.9,.18,z-1,.45,.28,.4,mat(0x9a9a98));
 }
 
@@ -1842,6 +1875,19 @@ for(let i=0;i<12;i++){
 }
 const birds=[];
 for(let i=0;i<5;i++)birds.push(makeFlyer(0x333344,.7));
+
+// more spokes, a boarding deck and safety railing
+for(let i=0;i<4;i++){
+ const spoke=box(wheel,0,0,-.1,wheelR*2,.07,.07,white);
+ spoke.rotation.z=i*Math.PI/4+Math.PI/8;
+}
+box(scene,wheelX,.1,wheelZ,6,.2,3.4,wood);
+for(const d of [-1,1]){
+ for(let i=0;i<5;i++){
+  box(scene,wheelX+d*(3.3+i*.8),.55,wheelZ+1.7,.1,1.1,.1,white);
+ }
+ box(scene,wheelX+d*4.9,1.05,wheelZ+1.7,3.4,.1,.1,pink);
+}
 
 // decorated wheel: blinking bulbs, inner ring, heart hub, sign
 const bulbGeo=new THREE.SphereGeometry(.17,8,8);
@@ -2048,7 +2094,7 @@ for(let i=0;i<=16;i++){
  addGlow(cakeX+x,y,cakeZ-2.1,.8,tileColors[i%5]);
 }
 addGlow(wheelX,wheelY,wheelZ,17,0x8a5cff);
-addGlow(-12,1,-43,9,0xff7ac0);
+addGlow(14,1,-34,9,0xff7ac0);
 addGlow(cakeX,2.3,cakeZ,1.5);
 
 // sky lanterns
@@ -2324,21 +2370,23 @@ function romance(dt,t){
   danceTime+=dt;
   const move=Math.floor(danceTime/4)%4;
   const k=(danceTime%4)/4;
-  const cx=-12,cz=-43,step=Math.sin(danceTime*4);
-  let gx=cx+.65,bx=cx-.65,gz=cz,bz=cz,hop=Math.abs(step)*.07;
+  const cx=14,cz=-34,step=Math.sin(danceTime*4);
+  let gx=cx,bx=cx,gz=cz+.65,bz=cz-.65,hop=Math.abs(step)*.07;
   if(move===0){
    // side to side, holding both hands
-   gx+=step*.35;bx+=step*.35;
+   gz+=step*.35;bz+=step*.35;
   }else if(move===2){
    // waltz around each other
-   const a=danceTime*1.6;
+   const a=danceTime*1.6+Math.PI/2;
    gx=cx+Math.cos(a)*.65;gz=cz+Math.sin(a)*.65;
    bx=cx-Math.cos(a)*.65;bz=cz-Math.sin(a)*.65;
   }else if(move===3){
    hop=Math.abs(Math.sin(danceTime*6))*.3;
   }
-  girl.position.set(gx,.08+hop,gz);
-  boy.position.set(bx,.08+hop,bz);
+  girl.position.set(gx,.13+hop,gz);
+  boy.position.set(bx,.13+hop,bz);
+  // watch from the low wall side
+  shot={x:7.4,y:3.8,z:-34,lx:14,ly:1.5,lz:-34};
   face(girl,boy);face(boy,girl);
   girl.children[0].rotation.set(0,0,step*.08);
   boy.children[0].rotation.set(0,0,-step*.08);
@@ -2453,6 +2501,202 @@ function romance(dt,t){
 }
 
 // =============================
+// PATH AND SIGNS TO THE DANCE FLOOR
+// =============================
+function signBoard(text,x,y,z,width){
+ const c=document.createElement('canvas');
+ c.width=900;
+ c.height=200;
+ const g=c.getContext('2d');
+ g.fillStyle='#d6336c';
+ g.fillRect(0,0,900,200);
+ g.strokeStyle='#ffe9a8';
+ g.lineWidth=14;
+ g.strokeRect(10,10,880,180);
+ g.fillStyle='#fff';
+ g.font='bold 76px cursive';
+ g.textAlign='center';
+ g.fillText(text,450,128);
+ const t=new THREE.CanvasTexture(c);
+ t.colorSpace=THREE.SRGBColorSpace;
+ const board=new THREE.Mesh(new THREE.PlaneGeometry(width,width*2/9),
+  new THREE.MeshBasicMaterial({map:t}));
+ board.position.set(x,y,z);
+ scene.add(board);
+ if(y<3.5){
+  for(const d of [-1,1]){
+   box(scene,x+d*width*.42,y/2,z-.08,.14,y,.1,wood);
+  }
+ }
+ return board;
+}
+// the dance room, joined to the gallery
+const roomWall=mat(0xc9a7e8),roomTrim=mat(0xfff4ee);
+box(scene,14,.03,-34,8,.08,9.6,mat(0x4a3564));
+box(scene,18,2.5,-34,.25,5,10,roomWall);
+box(scene,14,2.5,-39,8,5,.25,roomWall);
+box(scene,10,.7,-34,.25,1.4,10,roomWall);
+box(scene,10,1.45,-34,.35,.12,10,roomTrim);
+// string lights and a disco ball
+for(let i=0;i<=20;i++){
+ const z=-29.6-i*.46,y=4.6-Math.abs(Math.sin(i/5*Math.PI))*.35;
+ sphere(scene,17.8,y,z,.1,.12,.1,new THREE.MeshBasicMaterial({color:tileColors[i%5]}));
+}
+const disco=new THREE.Mesh(new THREE.IcosahedronGeometry(.55,1),
+ new THREE.MeshStandardMaterial({color:0xffffff,metalness:.8,roughness:.2,flatShading:true}));
+disco.position.set(14,4.35,-34);
+scene.add(disco);
+box(scene,14,5,-34,.04,.3,.04,roomTrim);
+const danceRoof=new THREE.Group();
+scene.add(danceRoof);
+box(danceRoof,14,5.25,-34,8.8,.25,10.4,mat(0xd96a9b));
+box(danceRoof,14,5.55,-34,6.4,.35,8,mat(0xc4588a));
+box(danceRoof,10,5,-34,.3,.3,10,roomTrim);
+// posts that hold up the open side
+for(const z of [-29.6,-34,-38.8])box(scene,10,3.2,z,.22,3.6,.22,roomTrim);
+addGlow(14,4.35,-34,3,0xc9a7ff);
+for(const [x,z] of [[17,-38],[11,-38]]){
+ box(scene,x,.8,z,.9,1.6,.8,mat(0x241c2e));
+ sphere(scene,x,1.15,z+.42,.24,.24,.05,roomTrim);
+ sphere(scene,x,.55,z+.42,.32,.32,.05,roomTrim);
+}
+const danceSign=signBoard('Dance Floor \u266b',17.8,3.5,-34,4);
+danceSign.rotation.y=-Math.PI/2;
+// above the door (inside the gallery) and outside on the path
+signBoard('Dance Room \u266b',14,4.2,-28.75,2.8);
+signBoard('Come dance with me \u2661 \u2192',8.6,3,-27.2,2.8);
+
+// =============================
+// RECORD PLAYER
+// =============================
+const discColours=['#ff6fa8','#ffc94d','#7fcbe8'];
+const player=new THREE.Group();
+player.position.set(8.5,0,-11.2);
+scene.add(player);
+box(player,5.5,.6,-27.2,4.6,.8,1,woodTrim);
+box(player,5.5,1.02,-27.2,4.7,.08,1.1,trim);
+// the player
+box(player,6.7,1.17,-27.15,1.5,.22,1,mat(0x5a3440));
+const platter=new THREE.Mesh(new THREE.CylinderGeometry(.46,.46,.05,32),mat(0xb8b8c4));
+platter.position.set(6.6,1.31,-27.15);
+player.add(platter);
+// the needle arm
+const needle=new THREE.Group();
+needle.position.set(7.28,1.45,-27.5);
+player.add(needle);
+box(needle,0,0,.3,.05,.05,.6,trim);
+box(needle,0,-.05,.6,.1,.08,.12,pink);
+sphere(needle,0,0,0,.1,.1,.1,trim);
+// golden horn
+const horn=new THREE.Mesh(new THREE.ConeGeometry(.42,.8,20,1,true),
+ new THREE.MeshStandardMaterial({color:0xe3b45a,metalness:.4,roughness:.4,side:THREE.DoubleSide}));
+horn.position.set(7.65,1.75,-27.35);
+horn.rotation.set(2.2,0,-.5);
+player.add(horn);
+
+// three records standing on the cabinet
+const discMeshes=[],discHomes=[];
+discColours.forEach((colour,i)=>{
+ const disc=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.03,32),mat(0x17141c));
+ const label=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.036,24),mat(colour));
+ disc.add(label);
+ sphere(disc,.24,.02,0,.04,.01,.04,white);
+ const home={x:3.6+i*.82,y:1.45,z:-27.3};
+ disc.position.set(home.x,home.y,home.z);
+ disc.rotation.x=Math.PI/2;
+ player.add(disc);
+ discMeshes.push(disc);
+ discHomes.push(home);
+});
+
+// music
+let currentSong=0,swapTime=1,audioContext=null,volumeNode=null,songVolume=0;
+const songs=CONFIG.songs.map(song=>{
+ const a=new Audio(song.file);
+ a.loop=true;
+ a.preload='auto';
+ return a;
+});
+const discButtons=[0,1,2].map(i=>{
+ const b=document.getElementById('disc'+i);
+ b.innerHTML='<i style="background:radial-gradient(circle,'+discColours[i]+' 35%,#17141c 38%)"></i><span></span>';
+ b.innerHTML=b.innerHTML.replace('<span></span>','<span>'+CONFIG.songs[i].name+'</span>');
+ b.addEventListener('click',()=>selectDisc(i));
+ return b;
+});
+
+// phones only allow sound after a tap, so we prepare it on Start
+function unlockAudio(){
+ const Context=window.AudioContext||window.webkitAudioContext;
+ if(Context&&!audioContext){
+  audioContext=new Context();
+  volumeNode=audioContext.createGain();
+  volumeNode.gain.value=0;
+  volumeNode.connect(audioContext.destination);
+  songs.forEach(a=>audioContext.createMediaElementSource(a).connect(volumeNode));
+ }
+ if(audioContext)audioContext.resume();
+ songs.forEach(a=>{
+  if(!volumeNode)a.volume=0;
+  const started=a.play();
+  if(started)started.then(()=>{a.pause();a.currentTime=0;}).catch(()=>{});
+ });
+}
+
+function selectDisc(i){
+ if(i<0||i===currentSong)return;
+ songs[currentSong].pause();
+ currentSong=i;
+ songs[i].currentTime=0;
+ swapTime=0;
+ if(audioContext)audioContext.resume();
+}
+
+function updateMusic(dt){
+ // full volume inside the room, fading with distance outside it
+ const p=girl.position;
+ const away=Math.hypot(Math.max(10-p.x,0,p.x-18),Math.max(-39-p.z,0,p.z+19));
+ const target=Math.pow(THREE.MathUtils.clamp(1-away/17,0,1),1.5);
+ songVolume+=(target-songVolume)*Math.min(1,dt*1.5);
+ const audible=songVolume>.02;
+
+ swapTime=Math.min(1,swapTime+dt/1.3);
+ const song=songs[currentSong];
+ if(volumeNode)volumeNode.gain.value=songVolume;
+ else song.volume=THREE.MathUtils.clamp(songVolume,0,1);
+ const playing=audible&&swapTime>=1;
+ if(playing&&song.paused){
+  const started=song.play();
+  if(started)started.catch(()=>{});
+ }
+ if(!playing&&!song.paused)song.pause();
+
+ // records fly between the shelf and the player
+ discMeshes.forEach((disc,i)=>{
+  const on=i===currentSong;
+  const goal=on?{x:6.6,y:1.36,z:-27.15}:discHomes[i];
+  const k=Math.min(1,dt*4);
+  disc.position.x+=(goal.x-disc.position.x)*k;
+  disc.position.z+=(goal.z-disc.position.z)*k;
+  const lift=on&&swapTime<.7?.7:0;
+  disc.position.y+=(goal.y+lift-disc.position.y)*k;
+  disc.rotation.x+=((on?0:Math.PI/2)-disc.rotation.x)*k;
+  if(on&&playing)disc.rotation.y+=dt*3.5;
+  else if(!on)disc.rotation.y=0;
+  discButtons[i].className=on?'on':'';
+ });
+ // the needle moves onto the record while it plays
+ needle.rotation.y+=((playing?-.75:0)-needle.rotation.y)*Math.min(1,dt*4);
+
+ document.getElementById('discs').style.display=
+  away===0&&!finale?'flex':'none';
+}
+
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)songs.forEach(a=>a.pause());
+});
+
+// =============================
 // MAIN GAME LOOP
 // =============================
 
@@ -2549,10 +2793,16 @@ function animate(){
  }
 
  // gallery walls
- blockWall(9.8,18.2,-29.4,-28.5);
+ blockWall(9.8,12.3,-29.4,-28.5);
+ blockWall(15.7,18.2,-29.4,-28.5);
+ // dance room walls
+ blockWall(17.4,18.4,-39.4,-29.4);
+ blockWall(9.8,18.4,-39.6,-38.6);
+ blockWall(9.7,10.3,-39.4,-29.4);
  blockWall(9.8,18.2,-19.5,-18.6);
  blockWall(17.4,18.4,-29.4,-18.6);
  blockWall(9.7,10.3,-29.4,-25.5);
+ blockWall(11.5,16.5,-38.9,-37.8);
  blockWall(9.7,10.3,-22.5,-18.6);
 
  // Boy walks beside her
@@ -2631,6 +2881,7 @@ function animate(){
 
  updateParty(dt,elapsed,night);
  romance(dt,elapsed);
+ updateMusic(dt);
 
  // drifting clouds
  clouds.forEach(c=>{
@@ -2725,6 +2976,15 @@ function animate(){
  }
 
  if(shot)camPos.set(shot.x,shot.y,shot.z);
+
+ const inDance=girl.position.x>10&&girl.position.x<18&&girl.position.z<-29&&girl.position.z>-39;
+ if(inDance&&!finale){
+  camPos.x=Math.min(camPos.x,17.2);
+  camPos.z=THREE.MathUtils.clamp(camPos.z,-38.3,-29.6);
+  camPos.y=THREE.MathUtils.clamp(camPos.y,3,4.6);
+ }
+
+ danceRoof.visible=!(inDance&&camera.position.y>4.9);
 
  camera.position.lerp(camPos,Math.min(1,dt*(finale?1:5)));
 

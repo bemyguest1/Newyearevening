@@ -1134,6 +1134,69 @@ for(let i=0;i<3;i++){
 }
 
 // =============================
+// COSY ROOM
+// =============================
+const frontWall=new THREE.Group();
+gallery.add(frontWall);
+const trim=mat(0xfff4ee),woodTrim=mat(0x8a5a48);
+const glass=new THREE.MeshBasicMaterial({color:0xffe3a8});
+// front wall with a doorway in the middle
+for(const [cx,w] of [[2.175,3.25],[8.825,3.25]]){
+ box(frontWall,cx,2.5,-20,w,5,.25,blush);
+ // window
+ box(frontWall,cx,2.5,-20,1.7,1.7,.32,trim);
+ box(frontWall,cx,2.5,-20,1.45,1.45,.36,glass);
+ box(frontWall,cx,2.5,-20,.08,1.45,.4,trim);
+ box(frontWall,cx,2.5,-20,1.45,.08,.4,trim);
+ box(frontWall,cx,1.55,-19.8,1.9,.22,.35,woodTrim);
+ for(let k=0;k<6;k++){
+  sphere(frontWall,cx-.75+k*.3,1.75,-19.75,.14,.14,.14,k%2?pink:white);
+ }
+}
+box(frontWall,5.5,4.3,-20,3.4,1.4,.25,blush);
+for(const x of [3.8,7.2])box(frontWall,x,1.8,-20,.18,3.6,.36,trim);
+box(frontWall,5.5,3.6,-20,3.6,.18,.36,trim);
+const doorSign=new THREE.Mesh(new THREE.PlaneGeometry(3,.68),
+ new THREE.MeshBasicMaterial({map:signTexture,transparent:true}));
+doorSign.position.set(5.5,4.3,-19.85);
+frontWall.add(doorSign);
+
+// wooden floor
+for(let k=0;k<12;k++){
+ box(gallery,.95+k*.83,.19,-24,.8,.03,7.8,mat(k%2?0xc08a66:0xb07a58));
+}
+// soft rug on top of the floor
+sphere(gallery,5.5,.21,-24,2.6,.03,1.8,mat(0xfff0f6));
+sphere(gallery,5.5,.23,-24,1.8,.03,1.2,pink);
+
+// side walls: skirting, small heart frames and curtains
+for(const [x,d] of [[.72,1],[10.28,-1]]){
+ box(gallery,x,.45,-24,.08,.55,7.8,trim);
+ for(const z of [-26,-24,-22]){
+  box(gallery,x,3,z,.08,1.2,1,woodTrim);
+  box(gallery,x+d*.05,3,z,.04,1,.8,trim);
+  sphere(gallery,x+d*.09,3,z,.04,.22,.22,pink);
+ }
+ for(const z of [-27.4,-20.6]){
+  box(gallery,x+d*.1,2.7,z,.15,4.4,.55,mat(0xd96a9b));
+ }
+}
+// a little sofa with cushions
+const sofa=mat(0x9b7bc4);
+box(gallery,1.35,.55,-24,1,.5,2.8,sofa);
+box(gallery,.95,1.15,-24,.3,1,2.8,sofa);
+for(const z of [-25.5,-22.5])box(gallery,1.35,.8,z,1.05,.7,.25,sofa);
+sphere(gallery,1.35,1.05,-24.7,.2,.3,.38,pink);
+sphere(gallery,1.35,1.05,-23.3,.2,.3,.38,white);
+// side table with a warm lamp
+box(gallery,9.6,.55,-24,.8,.7,.9,woodTrim);
+box(gallery,9.6,1.15,-24,.08,.5,.08,trim);
+sphere(gallery,9.6,1.55,-24,.38,.3,.38,glass);
+// hanging ceiling light
+box(gallery,5.5,4.9,-24,.04,.8,.04,trim);
+sphere(gallery,5.5,4.45,-24,.35,.3,.35,glass);
+
+// =============================
 // INTERACTIVE PICTURES
 // =============================
 
@@ -2489,6 +2552,8 @@ function animate(){
  blockWall(9.8,18.2,-29.4,-28.5);
  blockWall(9.8,18.2,-19.5,-18.6);
  blockWall(17.4,18.4,-29.4,-18.6);
+ blockWall(9.7,10.3,-29.4,-25.5);
+ blockWall(9.7,10.3,-22.5,-18.6);
 
  // Boy walks beside her
  if(!activity){
@@ -2579,7 +2644,9 @@ function animate(){
  sunsetSun.visible=sunGlow.visible=night<.6;
 
  // hide the roof while inside the gallery
- roof.visible=!insideGallery(girl.position.x,girl.position.z);
+ const indoors=insideGallery(girl.position.x,girl.position.z)&&girl.position.x>10;
+ frontWall.visible=!(indoors&&camera.position.x<10.4);
+ roof.visible=!(indoors&&(camera.position.y>4.9||camera.position.x<10));
 
  if(girl.position.z>-60){
   status.textContent='Explore our little world together ♡';

@@ -2642,10 +2642,21 @@ const discButtons=[0,1,2].map(i=>{
  return b;
 });
 
+// say so on the button if a song file cannot be loaded
+songs.forEach((a,i)=>{
+ a.onerror=()=>{
+  discButtons[i].innerHTML='\u26a0 Missing: '+CONFIG.songs[i].file;
+ };
+ if(a.error)a.onerror();
+});
+
 // phones only allow sound after a tap, so we prepare it on Start
 function unlockAudio(){
  const Context=window.AudioContext||window.webkitAudioContext;
- if(Context&&!audioContext){
+ // opened as a plain file, the browser would mute the mixer, so skip it
+ const isApple=/iP(hone|ad|od)/.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(isApple&&Context&&!audioContext&&location.protocol!=='file:'){
   audioContext=new Context();
   volumeNode=audioContext.createGain();
   volumeNode.gain.value=0;
@@ -2661,7 +2672,13 @@ function unlockAudio(){
 }
 
 function selectDisc(i){
- if(i<0||i===currentSong)return;
+ if(i<0)return;
+ if(audioContext)audioContext.resume();
+ if(i===currentSong){
+  const again=songs[i].play();
+  if(again)again.catch(()=>{});
+  return;
+ }
  songs[currentSong].pause();
  currentSong=i;
  songs[i].currentTime=0;
@@ -2701,6 +2718,11 @@ function updateMusic(dt){
   if(on&&playing)disc.rotation.y+=dt*3.5;
   else if(!on)disc.rotation.y=0;
   discButtons[i].className=on?'on':'';
+  const label=discButtons[i].querySelector&&discButtons[i].querySelector('span');
+  if(label){
+   const text=CONFIG.songs[i].name+(on&&playing&&songs[i].readyState<3?' (loading...)':'');
+   if(label.textContent!==text)label.textContent=text;
+  }
  });
  // the needle moves onto the record while it plays
  needle.rotation.y+=((playing?-.75:0)-needle.rotation.y)*Math.min(1,dt*4);
@@ -2708,6 +2730,9 @@ function updateMusic(dt){
  document.getElementById('discs').style.display=
   away===0&&!finale?'flex':'none';
 }
+
+// wake the sound again after switching apps
+addEventListener('pointerdown',()=>{if(audioContext)audioContext.resume();});
 
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)songs.forEach(a=>a.pause());

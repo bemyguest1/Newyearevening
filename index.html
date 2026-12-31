@@ -2570,7 +2570,7 @@ box(danceRoof,14,5.25,-34,8.8,.25,10.4,mat(0xd96a9b));
 box(danceRoof,14,5.55,-34,6.4,.35,8,mat(0xc4588a));
 box(danceRoof,10,5,-34,.3,.3,10,roomTrim);
 // posts that hold up the open side
-for(const z of [-29.6,-34,-38.8])box(scene,10,3.2,z,.22,3.6,.22,roomTrim);
+for(const z of [-29.6,-38.8])box(scene,10,3.2,z,.22,3.6,.22,roomTrim);
 addGlow(14,4.35,-34,3,0xc9a7ff);
 for(const [x,z] of [[17,-38],[11,-38]]){
  box(scene,x,.8,z,.9,1.6,.8,mat(0x241c2e));
@@ -2690,8 +2690,8 @@ function updateMusic(dt){
  // full volume inside the room, fading with distance outside it
  const p=girl.position;
  const away=Math.hypot(Math.max(10-p.x,0,p.x-18),Math.max(-39-p.z,0,p.z+19));
- const target=Math.pow(THREE.MathUtils.clamp(1-away/17,0,1),1.5);
- songVolume+=(target-songVolume)*Math.min(1,dt*1.5);
+ const target=Math.pow(THREE.MathUtils.clamp(1-away/22,0,1),2);
+ songVolume+=(target-songVolume)*Math.min(1,dt*.7);
  const audible=songVolume>.02;
 
  swapTime=Math.min(1,swapTime+dt/1.3);
